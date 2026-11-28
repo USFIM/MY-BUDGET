@@ -305,7 +305,7 @@ function renderTabs(){
 function monthBar(){
   var showM=ui.tab!=='goals'&&ui.tab!=='loans'&&ui.tab!=='settings';
   return '<div class="top" style="margin-bottom:'+(showM?'8':'14')+'px"><h1>'+({home:'Résumé',tx:'Mouvements',budgets:'Budgets',goals:'Épargne',loans:'Emprunts',settings:'Réglages'}[ui.tab])+'</h1>'+
-  '<div style="display:flex;gap:8px;align-items:center">'+((ui.tab==='goals'||ui.tab==='loans')?'<button class="bk'+(ui.mode==='plan'?' on':'')+'" data-mode="'+(ui.mode==='plan'?'actual':'plan')+'" type="button" aria-label="Mode">'+(ui.mode==='plan'?(lang()==='fr'?'Réel':'Actual'):'Plan')+'</button>':'')+'<button class="bk" data-act="backup" type="button">'+(lang()==='fr'?'Sauvegarde':'Copy backup')+'</button><button class="gear" data-tab="settings" aria-label="Réglages" aria-current="'+(ui.tab==='settings'||ui.tab==='budgets')+'">'+ico('sliders',22)+'</button></div></div>'+
+  '<div style="display:flex;gap:8px;align-items:center">'+'<button class="bk" data-act="backup" type="button">'+(lang()==='fr'?'Sauvegarde':'Copy backup')+'</button><button class="gear" data-tab="settings" aria-label="Réglages" aria-current="'+(ui.tab==='settings'||ui.tab==='budgets')+'">'+ico('sliders',22)+'</button></div></div>'+
   (showM?'<div class="top" style="justify-content:center"><div class="month"><button data-act="prev" aria-label="Mois précédent">‹</button><span>'+monthLabel(ui.ym)+'</span><button data-act="next" aria-label="Mois suivant">›</button></div></div>':'');
 }
 function txRow(t){
@@ -371,12 +371,17 @@ function backupCard(){
   var fr=lang()==='fr',lb=state.settings.lastBackup;
   return '<div class="card" style="border:2px solid var(--warn)"><div style="font-weight:700">'+(fr?'Sauvegarde recommandée':'Back up your data')+'</div><div class="lbl" style="margin:4px 0 0">'+(lb?(fr?'Dernière sauvegarde : ':'Last backup: ')+lb+'. ':'')+(fr?'Utilise le bouton Sauvegarde en haut : il copie tes données, à coller dans Notes ou un e-mail.':'Tap Copy backup at the top: it copies your data, to paste into Notes or an email.')+'</div></div>';
 }
+function hidden(k){return !!(state.settings.hide&&state.settings.hide[k]);}
+function lineCard(key,html){
+  return '<div class="card" style="padding:10px 40px 10px 14px;position:relative;display:flex;align-items:center;min-height:44px"><div class="num" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;width:100%">'+html+'</div><button type="button" data-hide="'+key+'" aria-label="'+(lang()==='fr'?'Masquer':'Hide')+'" style="position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;background:none;border:0;color:var(--muted);font-size:20px;line-height:1">×</button></div>';
+}
 function dueCard(){
-  var nx=shiftMonth(ui.ym,1),a=[];
+  var nx=shiftMonth(ui.ym,1),a=[],key='due:'+nx;
+  if(hidden(key))return '';
   state.goals.forEach(function(g){if(g.external)return;var v=g.plan&&g.plan[nx];if(v>0)a.push({g:g,v:v});});
   if(!a.length)return '';
   var fr=lang()==='fr';
-  return '<div class="card"><div style="font-weight:700">'+(fr?'Le mois prochain (':'Next month (')+monthLabel(nx)+')</div>'+a.map(function(x){return '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px"><span class="t">'+(x.g.kind==='loan'?(fr?'Rembourser ':'Repay '):(fr?'Verser sur ':'Add to '))+esc(x.g.name)+'</span><span class="num" style="font-weight:700">+'+money(x.v)+'</span></div>'}).join('')+'<button class="link" data-tab="'+(a.some(function(x){return x.g.kind!=='loan'})?'goals':'loans')+'" style="margin-top:10px">'+(fr?'Voir':'View')+'</button></div>';
+  return lineCard(key,'<b>'+(fr?'Mois prochain':'Next month')+'</b> · '+a.map(function(x){return esc(x.g.name)+' <b>+'+money(x.v)+'</b>'}).join(' · '));
 }
 function simulate(g,extra){
   var ym=ymOf(new Date()),bal=g.saved;
@@ -450,7 +455,7 @@ function viewHome(){
   var bal=inc-out-sav,by={};
   t.filter(function(x){return x.type==='out'}).forEach(function(x){by[x.cat]=(by[x.cat]||0)+x.amount;});
   var data=Object.keys(by).map(function(k){return {id:k,v:by[k],c:cat(k).c,n:cat(k).n,en:cat(k).en}}).sort(function(a,b){return b.v-a.v});
-  var h='<div class="stack">'+backupCard()+alarmCard(ui.ym)+dueCard()+planMonthCard()+'<div class="card hero"><div class="lbl">Solde du mois</div><div class="big num" style="margin-bottom:6px">'+money(bal,true)+'</div><div class="lbl num" style="margin-bottom:14px">'+(lang()==='fr'?'Total (tous mois cumulés) : ':'Total (all months): ')+'<b style="color:#fff;font-size:15px">'+money(totalBalance(),true)+'</b></div>'+
+  var h='<div class="stack">'+backupCard()+alarmCard(ui.ym)+dueCard()+planMonthCard()+'<div class="card hero"><div class="lbl">'+(lang()==='fr'?'Solde total (tous mois cumulés)':'Total balance (all months)')+'</div><div class="big num" style="margin-bottom:6px">'+money(totalBalance(),true)+'</div><div class="lbl num" style="margin-bottom:14px">'+(lang()==='fr'?'Solde du mois : ':'Monthly balance: ')+'<b style="color:#fff;font-size:15px">'+money(bal,true)+'</b></div>'+
    '<div class="row"><div class="mini"><div class="lbl">Revenus</div><div class="v num">'+moneyS(inc)+'</div></div><div class="mini"><div class="lbl">Dépenses</div><div class="v num">'+moneyS(out)+'</div></div><div class="mini"><div class="lbl">Épargne</div><div class="v num">'+moneyS(sav)+'</div></div></div></div>';
   h+='<div class="card"><h2 style="margin-bottom:12px">Où part l’argent</h2>';
   if(!data.length)h+='<div class="empty">Aucune dépense ce mois-ci.</div>';
@@ -507,18 +512,25 @@ function modeSeg(){
   return '<div class="seg" role="group" style="margin-bottom:0"><button data-mode="actual" type="button" aria-pressed="'+(ui.mode!=='plan')+'">'+(fr?'Réel':'Actual')+'</button><button data-mode="plan" type="button" aria-pressed="'+(ui.mode==='plan')+'">Plan</button></div>';
 }
 function planMonthCard(){
-  var nowYm=ui.ym,pl=0,paid=0;
+  var nowYm=ui.ym,pl=0,paid=0,key='plan:'+nowYm;
+  if(hidden(key))return '';
   state.goals.forEach(function(g){if(g.external)return;var v=g.plan&&g.plan[nowYm];if(v>0){pl+=v;paid+=Math.max(0,actualIn(g,nowYm));}});
   if(!pl)return '';
-  var fr=lang()==='fr',rest=Math.max(0,pl-paid),pct=Math.min(100,paid/pl*100);
-  return '<div class="card"><div style="font-weight:700">'+(fr?'Plan : ':'Plan: ')+monthLabel(nowYm)+'</div><div class="lbl num" style="margin-top:6px">'+(fr?'Prévu ':'Planned ')+money(pl)+' · '+(fr?'Versé ':'Paid ')+money(paid)+'</div><div class="bar"><i class="'+(rest>0?'warn':'')+'" style="width:'+pct+'%"></i></div><div class="lbl num" style="margin-top:6px">'+(rest>0?'<span style="color:var(--bad);font-weight:700">'+(fr?'Reste à verser ':'Left to pay ')+money(rest)+'</span>':'<span style="color:var(--good);font-weight:700">'+(fr?'Objectif du mois atteint':'On track')+'</span>')+'</div></div>';
+  var fr=lang()==='fr',rest=Math.max(0,pl-paid);
+  var nf=function(v){return Number(v).toLocaleString(LOC(),{maximumFractionDigits:0})};
+  return lineCard(key,'<b>Plan '+mShort(nowYm)+'</b> · '+nf(paid)+' / '+nf(pl)+' · '+(rest>0?'<span style="color:var(--bad);font-weight:700">'+(fr?'Reste ':'Left ')+nf(rest)+' '+state.currency+'</span>':'<span style="color:var(--good);font-weight:700">'+(fr?'Atteint':'Done')+'</span>'));
+}
+function loansTotal(){
+  var ls=state.goals.filter(function(g){return g.kind==='loan'});if(!ls.length)return '';
+  var fr=lang()==='fr',owe=sum(ls.filter(function(g){return g.saved<0}),function(g){return g.saved}),lent=sum(ls.filter(function(g){return g.saved>0}),function(g){return g.saved}),net=owe+lent;
+  return '<div class="card" id="ltot" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-weight:700">'+(fr?'Solde total des prêts':'Total loans balance')+'</span><span class="num" style="font-size:20px;font-weight:800;color:'+(net<0?'var(--bad)':net>0?'var(--good)':'var(--ink)')+'">'+(net>0?'+':'')+money(net)+'</span></div><div class="lbl num" style="margin-top:6px">'+(fr?'Je dois ':'I owe ')+'<b style="color:var(--bad)">'+money(owe)+'</b> · '+(fr?'On me doit ':'Owed to me ')+'<b style="color:var(--good)">+'+money(lent)+'</b></div></div>';
 }
 function savingsControls(){
   var fr=lang()==='fr',gs=state.goals.filter(function(g){return g.kind!=='loan'&&!g.external});
-  var tg=gs.filter(function(g){return g.target>0}),ts=sum(tg,function(g){return Math.max(0,g.saved)}),tt=sum(tg,function(g){return g.target});
   var h='';
-  if(tt>0){var pc=Math.min(100,ts/tt*100);
-    h+='<div class="card"><div style="display:flex;justify-content:space-between"><span style="font-weight:700">'+(fr?'Progression globale':'Overall progress')+'</span><span class="pill">'+Math.round(pc)+'%</span></div><div class="bar"><i style="width:'+pc+'%"></i></div><div class="lbl num" style="margin-top:6px">'+money(ts)+' / '+money(tt)+'</div></div>';}
+  var tg=gs.filter(function(g){return g.target>0}),ts=sum(tg,function(g){return g.saved}),tt=sum(tg,function(g){return g.target});
+  if(tt>0){var gp=Math.max(0,Math.min(100,ts/tt*100));
+    h+='<div class="card" id="gbar" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-weight:700">'+(fr?'Progression globale':'Overall progress')+'</span><span class="num" style="font-size:13px;color:var(--muted)">'+money(ts)+' / '+money(tt)+' · <b style="color:var(--ink)">'+Math.round(gp)+'%</b></span></div><div class="bar" style="margin-top:8px"><i style="width:'+gp+'%"></i></div></div>';}
   var wp=gs.filter(function(g){return g.plan&&Object.keys(g.plan).length}),nowYm=ymOf(new Date());
   if(wp.length){
     var pcum=sum(wp,function(g){return planCum(g,nowYm)}),act=sum(wp,function(g){return g.saved}),gap=pcum-act;
@@ -530,7 +542,7 @@ function savingsControls(){
 }
 function viewPlan(L){
   var fr=lang()==='fr',nowYm=ymOf(new Date());
-  var h='<div class="stack"><div class="btns"><button class="btn ghost" data-act="importplan" type="button">'+(fr?'Importer le plan (fichier)':'Import plan (file)')+'</button></div>';
+  var h='<div class="stack">';
   var gl=state.goals.filter(function(g){return !!(g.kind==='loan')===!!L});
   if(!gl.length&&L)h+='<div class="card empty">'+(L?(fr?'Aucun emprunt.':'No loans.'):(fr?'Aucun objectif.':'No goals.'))+'</div>';
   if(!L)gl=[{id:'__total',name:fr?'Total épargne par mois':'Total savings per month',plan:state.totalPlan}].concat(gl);
@@ -542,14 +554,14 @@ function viewPlan(L){
         var pv=g.plan[ym],ac=actualIn(g,ym),past=ym<=nowYm,isCur=ym===nowYm,showAc=isCur||ac!==0,nf=function(v){return Number(v).toLocaleString(LOC(),{maximumFractionDigits:0})};
         if(pv!==undefined||ac){
           var gap=(pv||0)-ac;
-          rows+='<button class="item" type="button" data-planrow="'+g.id+'|'+ym+'" style="width:100%;text-align:left;background:'+(isCur?'color-mix(in srgb,var(--accent) 10%,transparent)':'none')+';border:0;border-top:1px solid var(--line);color:inherit;padding:8px 4px;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:4px;font-size:13px"><span>'+mShort(ym)+'</span><span class="num">'+(pv!==undefined?(pv>0?'+':'')+nf(pv):'—')+'</span><span class="num">'+(past&&showAc?(ac>0?'+':'')+nf(ac):'')+'</span><span class="num" style="'+(past&&showAc&&pv!==undefined&&gap>0&&pv>0?'color:var(--bad);font-weight:700':'')+'">'+(past&&showAc&&pv!==undefined?(gap>0?'−':'+')+nf(Math.abs(gap)):'')+'</span></button>';
+          rows+='<div class="item" style="width:100%;text-align:left;background:'+(isCur?'color-mix(in srgb,var(--accent) 10%,transparent)':'none')+';border:0;border-top:1px solid var(--line);color:inherit;padding:8px 4px;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:4px;font-size:13px"><span>'+mShort(ym)+'</span><span class="num">'+(pv!==undefined?(pv>0?'+':'')+nf(pv):'—')+'</span><span class="num">'+(past&&showAc?(ac>0?'+':'')+nf(ac):'')+'</span><span class="num" style="'+(past&&showAc&&pv!==undefined&&gap>0&&pv>0?'color:var(--bad);font-weight:700':'')+'">'+(past&&showAc&&pv!==undefined?(gap>0?'−':'+')+nf(Math.abs(gap)):'')+'</span></div>';
         }
         ym=shiftMonth(ym,1);
       }
     }
-    h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="t" style="font-weight:700">'+esc(g.name)+'</span><button class="btn ghost" style="width:auto;padding:8px 14px" data-planedit="'+g.id+'" type="button">'+(fr?'Modifier le plan':'Edit plan')+'</button></div>'+
+    h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="t" style="font-weight:700">'+esc(g.name)+'</span></div>'+
      (g.id==='__total'?'<div class="lbl num" style="margin-top:6px">'+(fr?'Cumul planifié à ce jour : ':'Cumulative planned to date: ')+money(planCum(g,nowYm))+'</div>':'')+
-     (rows?'<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:4px;font-size:12px;color:var(--muted);margin:10px 0 4px"><span></span><span>'+(fr?'Prévu':'Planned')+'</span><span>'+(fr?'Réel':'Actual')+'</span><span>'+(fr?'Écart':'Gap')+' ('+state.currency+')</span></div><div style="max-height:300px;overflow:auto">'+rows+'</div>':'<div class="lbl" style="margin-top:8px">'+(fr?'Aucun plan. Touche « Modifier le plan ».':'No plan yet. Tap “Edit plan”.')+'</div>')+'</div>';
+     (rows?'<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:4px;font-size:12px;color:var(--muted);margin:10px 0 4px"><span></span><span>'+(fr?'Prévu':'Planned')+'</span><span>'+(fr?'Réel':'Actual')+'</span><span>'+(fr?'Écart':'Gap')+' ('+state.currency+')</span></div><div style="max-height:300px;overflow:auto">'+rows+'</div>':'<div class="lbl" style="margin-top:8px">'+(fr?'Aucun plan. Ajoute-le depuis Réglages.':'No plan yet. Add it from Settings.')+'</div>')+'</div>';
   });
   return h+'</div>';
 }
@@ -590,14 +602,19 @@ function parsePlanCsv(txt){
   });
   return out;
 }
-function importPlanSheet(){
+function planText(){
+  var o={goals:state.goals.filter(function(g){return g.plan&&Object.keys(g.plan).length}).map(function(g){return {id:g.id,name:g.name,kind:g.kind,plan:g.plan}}),totalPlan:state.totalPlan||{}};
+  return JSON.stringify(o,null,1);
+}
+function importPlanSheet(prefill){
   var fr=lang()==='fr';
-  openSheet('<h2>'+(fr?'Importer le plan':'Import plan')+'</h2>'+
+  openSheet('<h2>'+(prefill?(fr?'Modifier le plan (texte)':'Edit plan (text)'):(fr?'Importer le plan':'Import plan'))+'</h2>'+
    '<div class="f"><label for="ipf">'+(fr?'Choisir un fichier (.txt, .json ou .csv)':'Choose a file (.txt, .json or .csv)')+'</label><input id="ipf" type="file" accept=".txt,.json,.csv,text/plain,application/json,text/csv"></div>'+
-   '<div class="f"><label for="ip">'+(fr?'ou colle le contenu ici':'or paste the content here')+'</label><textarea id="ip" rows="6" style="font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%"></textarea></div>'+
+   '<div class="f"><label for="ip">'+(fr?'ou colle le contenu ici':'or paste the content here')+'</label><textarea id="ip" rows="10" style="font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%"></textarea></div>'+
    '<div class="lbl" style="margin-bottom:8px">'+(fr?'CSV : une ligne par mois, « mois;objectif;montant » (ex. 2027-01;Voyage;500). Objectif « Total » = total par mois.':'CSV: one line per month, “month;goal;amount” (e.g. 2027-01;Trip;500). Goal “Total” = total per month.')+'</div>'+
    '<div class="lbl" id="iperr" style="color:var(--bad);min-height:18px"></div>'+
    '<div class="btns"><button class="btn ghost" data-close="1" type="button">'+(fr?'Annuler':'Cancel')+'</button><button class="btn" id="ipg" type="button">'+(fr?'Importer':'Import')+'</button></div><div class="lbl" style="margin-top:8px">'+(fr?'Seuls les plans sont mis à jour. Tes versements réels ne changent pas.':'Only plans are updated. Your actual payments are not changed.')+'</div>');
+  if(prefill)modal.querySelector('#ip').value=prefill;
   var fi=modal.querySelector('#ipf');
   fi.onchange=function(){var f=fi.files&&fi.files[0];if(!f)return;var r=new FileReader();r.onload=function(){modal.querySelector('#ip').value=r.result;};r.readAsText(f);};
   function findGoal(id,name){return state.goals.filter(function(x){return x.id===id||(x.name||'').toLowerCase()===(name||'').toLowerCase()})[0];}
@@ -619,17 +636,12 @@ function importPlanSheet(){
   };
 }
 function viewGoals(L){
-  if(ui.mode==='plan')return viewPlan(L);
-  var h='<div class="stack">'+(L?'':savingsControls());
+
+  var h='<div class="stack">'+(L?loansTotal():savingsControls());
   if(!state.goals.filter(function(g){return !!(g.kind==='loan')===!!L}).length)h+='<div class="card empty">'+(L?'Aucun emprunt.':(hintsOn()?'Crée un objectif : voyage, fonds d’urgence, achat…':'Aucun objectif.'))+'</div>';
   var totalNeed=0;
-  if(state.goals.some(function(g){return g.kind==='loan'})){
-    var sv=0,dt=0;state.goals.forEach(function(g){if(g.external)return;if(g.kind==='loan')dt+=g.saved;else sv+=g.saved;});
-    var fr0=lang()==='fr';
-    h+='<div class="card"><div class="lbl">'+(fr0?'Épargne nette (épargne + prêts)':'Net savings (savings + loans)')+'</div><div class="num" style="font-size:22px;font-weight:700">'+money(sv+dt)+'</div><div class="lbl num" style="margin-top:4px">'+(fr0?'Épargne ':'Savings ')+money(sv)+' · '+(fr0?'Prêts ':'Loans ')+money(dt)+'</div></div>';
-  }
   state.goals.filter(function(g){return !!(g.kind==='loan')===!!L}).forEach(function(g){
-    var ext=!!g.external,pct=g.target?Math.min(1,(ext?netOf(g):g.saved)/g.target):0,pl=goalPlan(g),line='';
+    var lent=g.dir==='lent',ext=!!g.external,pct=g.target?Math.min(1,(ext?netOf(g):g.saved)/g.target):0,pl=goalPlan(g),line='';
     if(pl&&pl.per){totalNeed+=Math.ceil(pl.per);line='<div class="lbl num" style="margin-top:6px"><b>'+money(Math.ceil(pl.per))+' par mois</b> pendant '+pl.left+' mois pour finir en '+monthLabel(g.due)+'</div>';}
     else if(pl&&pl.late)line='<div class="lbl" style="margin-top:6px;color:var(--bad)">Échéance ('+monthLabel(g.due)+') dépassée, il reste '+money(pl.rem)+'</div>';
     var fr=lang()==='fr',loan=g.kind==='loan';
@@ -644,10 +656,10 @@ function viewGoals(L){
       }
     }
     if(loan)pct=0;
-    h+='<div class="card" style="padding:0"><button style="text-align:left;color:inherit;width:100%;background:none;border:0;padding:16px;font:inherit" data-goal="'+g.id+'"><div style="display:flex;justify-content:space-between;gap:8px"><span class="t" style="font-weight:700">'+esc(g.name)+'</span>'+(loan?'<span class="pill">'+(fr?'Prêt':'Loan')+'</span>':ext?'<span class="pill">'+(fr?'Indépendant':'Independent')+'</span>':'<span class="pill '+(pct>=1?'ok':'')+'">'+Math.round(pct*100)+'%</span>')+'</div>'+
-     (loan||(ext&&!(g.target>0))?'':'<div class="bar"><i style="width:'+pct*100+'%"></i></div>')+'<div class="lbl num" style="margin-top:6px">'+(ext?'<span style="font-size:20px;font-weight:700;color:var(--ink)">'+(fr?'Net ':'Net ')+money(netOf(g))+'</span><br>'+(fr?'Brut ':'Gross ')+money(g.saved)+' · '+(fr?'frais ':'fees ')+(+g.feePct||0)+'%'+(g.target>0?' / '+money(g.target):''):loan?'<span style="color:var(--bad);font-weight:700">'+money(g.saved)+'</span> · '+(fr?'prêt ':'loan ')+money(g.target):money(g.saved)+' / '+money(g.target)+(g.target>g.saved?' · reste '+money(g.target-g.saved):''))+'</div>'+line+(g.note?'<div class="lbl" style="margin-top:6px">'+esc(g.note)+'</div>':'')+'</button><div style="padding:0 16px 16px"><button class="btn" data-pay="'+g.id+'">'+(loan?(fr?'Rembourser / emprunter':'Repay / borrow'):'Verser sur cet objectif')+'</button></div></div>';
+    h+='<div class="card" style="padding:0"><button style="text-align:left;color:inherit;width:100%;background:none;border:0;padding:16px;font:inherit" data-goal="'+g.id+'"><div style="display:flex;justify-content:space-between;gap:8px"><span class="t" style="font-weight:700">'+esc(g.name)+'</span>'+(loan?'<span class="pill">'+(lent?(fr?'J’ai prêté':'I lent'):(fr?'J’ai emprunté':'I borrowed'))+'</span>':ext?'<span class="pill">'+(fr?'Indépendant':'Independent')+'</span>':'<span class="pill '+(pct>=1?'ok':'')+'">'+Math.round(pct*100)+'%</span>')+'</div>'+
+     (loan||(ext&&!(g.target>0))?'':'<div class="bar"><i style="width:'+pct*100+'%"></i></div>')+'<div class="lbl num" style="margin-top:6px">'+(ext?'<span style="font-size:20px;font-weight:700;color:var(--ink)">'+(fr?'Net ':'Net ')+money(netOf(g))+'</span><br>'+(fr?'Brut ':'Gross ')+money(g.saved)+' · '+(fr?'frais ':'fees ')+(+g.feePct||0)+'%'+(g.target>0?' / '+money(g.target):''):loan?'<span style="color:'+(g.saved>0?'var(--good)':g.saved<0?'var(--bad)':'var(--muted)')+';font-weight:700">'+(g.saved>0?'+':'')+money(g.saved)+'</span> · '+(lent?(fr?'prêté ':'lent '):(fr?'emprunté ':'borrowed '))+money(g.target):money(g.saved)+' / '+money(g.target)+(g.target>g.saved?' · reste '+money(g.target-g.saved):''))+'</div>'+line+(g.note?'<div class="lbl" style="margin-top:6px">'+esc(g.note)+'</div>':'')+'</button><div style="padding:0 16px 16px"><div class="btns" style="margin:0"><button class="btn" data-pay="'+g.id+'" type="button" aria-label="'+(loan?(lent?(fr?'Encaisser':'Get repaid'):(fr?'Emprunter':'Borrow')):(fr?'Verser':'Add'))+'">+ '+(loan?(lent?(fr?'Encaissement':'Get repaid'):(fr?'Emprunt':'Borrow')):(fr?'Verser':'Add'))+'</button><button class="btn ghost" data-pay2="'+g.id+'" type="button" aria-label="'+(loan?(lent?(fr?'Prêter':'Lend'):(fr?'Rembourser':'Repay')):(fr?'Retirer':'Withdraw'))+'">− '+(loan?(lent?(fr?'Prêt':'Lend'):(fr?'Remboursement':'Repay')):(fr?'Retirer':'Withdraw'))+'</button></div></div></div>';
   });
-  h+='<button class="btn" data-act="'+(L?'newloan':'newgoal')+'">'+(L?'Nouvel emprunt':'Nouvel objectif')+'</button><button class="btn ghost" data-act="importplan" type="button">'+(lang()==='fr'?'Importer le plan (fichier)':'Import plan (file)')+'</button>';
+  h+='<button class="btn" data-act="'+(L?'newloan':'newgoal')+'">'+(L?'Nouvel emprunt':'Nouvel objectif')+'</button>';
   return h+'</div>';
 }
 function viewSettings(){
@@ -663,9 +675,11 @@ function viewSettings(){
    '<div class="f" style="margin:0"><label for="cur2">Autre devise (code de 1 à 5 lettres)</label><input id="cur2" type="text" maxlength="5" placeholder="Ex. TND" autocapitalize="characters"></div></div>'+
    '<div class="card"><h2 style="margin-bottom:10px">Affichage</h2><div class="f"><label>Thème</label>'+seg('theme-set',[['auto','Auto'],['light','Clair'],['dark','Sombre']],th)+'</div>'+
    '<div class="f"><label>Centimes</label>'+seg('cents',[['1','Afficher'],['0','Masquer']],ce?'1':'0')+'</div>'+
+   '<div class="f"><button class="btn ghost" data-act="unhide" type="button">'+(lang()==='fr'?'Réafficher les messages masqués':'Show hidden messages')+'</button></div>'+
    '<div class="f" style="margin:0"><label>Aides et conseils</label>'+seg('hints',[['auto','Auto'],['on','Toujours'],['off','Jamais']],state.settings.hints||'auto')+(hintsOn()?'<div class="lbl" style="margin-top:6px">Auto : les aides disparaissent dès que tu as utilisé l’app.</div>':'')+'</div></div>'+
    (state.rec&&state.rec.length?'<div class="card"><h2 style="margin-bottom:6px">'+(lang()==='fr'?'Opérations récurrentes':'Recurring')+'</h2>'+state.rec.map(function(r){return '<div class="item" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)"><div class="grow"><div class="t">'+esc(r.note||cn(cat(r.cat)))+'</div><div class="lbl num">'+(r.type==='in'?'+':'−')+money(r.amount)+' · '+(lang()==='fr'?'le ':'day ')+r.day+'</div></div><button class="btn danger" style="width:auto;padding:8px 14px" data-recdel="'+r.id+'" type="button">'+(lang()==='fr'?'Arrêter':'Stop')+'</button></div>'}).join('')+'</div>':'')+
-   '<div class="card"><h2 style="margin-bottom:6px">Données</h2>'+(hintsOn()?'<div class="lbl" style="margin-bottom:10px">Tes données restent sur cet appareil. Exporte-les pour les garder ou les importer ailleurs.</div>':'')+'<div class="btns"><button class="btn ghost" data-act="export">Exporter</button><button class="btn ghost" data-act="import">Importer</button></div><div class="btns"><button class="btn ghost" data-act="csv">Export CSV</button><button class="btn ghost" data-act="importplan" type="button">'+(lang()==='fr'?'Importer le plan':'Import plan')+'</button></div><div class="lbl" style="margin-top:8px">'+(lang()==='fr'?'Dernière sauvegarde : ':'Last backup: ')+(state.settings.lastBackup||(lang()==='fr'?'jamais':'never'))+'</div><div class="btns"><button class="btn danger" data-act="reset">Tout effacer</button></div></div>'+
+   '<div class="card"><h2 style="margin-bottom:6px">'+(lang()==='fr'?'Plan (texte)':'Plan (text)')+'</h2><div class="lbl" style="margin-bottom:10px">'+(lang()==='fr'?'Le plan se modifie ici uniquement : en texte, ou depuis un fichier.':'The plan can only be edited here: as text, or from a file.')+'</div><div class="btns"><button class="btn ghost" data-act="editplan" type="button">'+(lang()==='fr'?'Modifier le plan (texte)':'Edit plan (text)')+'</button><button class="btn ghost" data-act="importplan" type="button">'+(lang()==='fr'?'Importer un fichier':'Import file')+'</button></div></div>'+
+   '<div class="card"><h2 style="margin-bottom:6px">Données</h2>'+(hintsOn()?'<div class="lbl" style="margin-bottom:10px">Tes données restent sur cet appareil. Exporte-les pour les garder ou les importer ailleurs.</div>':'')+'<div class="btns"><button class="btn ghost" data-act="export">Exporter</button><button class="btn ghost" data-act="import">Importer</button></div><div class="btns"><button class="btn ghost" data-act="csv">Export CSV</button></div><div class="lbl" style="margin-top:8px">'+(lang()==='fr'?'Dernière sauvegarde : ':'Last backup: ')+(state.settings.lastBackup||(lang()==='fr'?'jamais':'never'))+'</div><div class="btns"><button class="btn danger" data-act="reset">Tout effacer</button></div></div>'+
    (hintsOn()?'<div class="note">Mon Budget · tes montants ne quittent pas ton appareil</div>':'')+'</div>';
 }
 function render(){
@@ -732,25 +746,32 @@ function budgetSheet(id){
 }
 function goalSheet(id,kind){
   var g=id?state.goals.filter(function(x){return x.id===id})[0]:null;
+  var isL=kind==='loan'||!!(g&&g.kind==='loan'),fr=lang()==='fr',dir=g&&g.dir==='lent'?'lent':'borrowed';
   openSheet('<h2>'+(g?esc(g.name):(kind==='loan'?'Nouvel emprunt':'Nouvel objectif'))+'</h2>'+
+    (isL?'<div class="f"><label>'+(fr?'Sens du prêt':'Loan direction')+'</label><div class="seg" id="ldir"><button type="button" data-dir="borrowed" aria-pressed="'+(dir==='borrowed')+'">'+(fr?'J’ai emprunté':'I borrowed')+'</button><button type="button" data-dir="lent" aria-pressed="'+(dir==='lent')+'">'+(fr?'J’ai prêté':'I lent')+'</button></div><div class="lbl" id="ldh" style="margin-top:6px"></div></div>':'')+
    '<div class="f"><label for="gn">Nom</label><input id="gn" type="text" value="'+esc(g?g.name:'')+'" placeholder="Ex. Voyage, fonds d’urgence"></div>'+
-   '<div class="f"><label for="gt">'+(kind==='loan'||(g&&g.kind==='loan')?'Montant emprunté':'Montant visé')+' ('+state.currency+')</label><input id="gt" type="number" inputmode="decimal" min="0" value="'+(g?g.target:'')+'"></div>'+
-   '<div class="f"><label for="gd">Date visée (facultatif)</label><input id="gd" type="month" value="'+esc(g&&g.due||'')+'"></div>'+
+   '<div class="f"><label for="gt">'+(kind==='loan'||(g&&g.kind==='loan')?(lang()==='fr'?'Montant du prêt (négatif accepté)':'Loan amount (negative accepted)'):(lang()==='fr'?'Montant visé':'Target amount'))+' ('+state.currency+')</label><input id="gt" type="number"'+(kind==='loan'||(g&&g.kind==='loan')?'':' inputmode="decimal" min="0"')+' step="any" value="'+(g?g.target:'')+'"></div>'+
+   (isL?'':'<div class="f"><label for="gd">Date visée (facultatif)</label><input id="gd" type="month" value="'+esc(g&&g.due||'')+'"></div>')+
    '<div class="f"><label for="gm">Note</label><input id="gm" type="text" value="'+esc(g?g.note||'':'')+'" placeholder="Date, détails…"></div>'+
    (kind==='loan'||(g&&g.kind==='loan')?'':(g?'':'<label style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><input id="gx" type="checkbox" style="width:22px;height:22px;padding:0;flex:none"><span>'+(lang()==='fr'?'Indépendant (hors solde et autres épargnes)':'Independent (not in balance or other savings)')+'</span></label>')+
    (g&&!g.external?'':'<div class="f"><label for="gf">'+(lang()==='fr'?'Frais (%) : saisie en brut, affichage en net':'Fees (%): enter gross, shown net')+'</label><input id="gf" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="'+(g&&g.feePct||'')+'" placeholder="0"></div>'))+
-   (g?'<div class="f"><label for="ga">Déjà épargné ('+state.currency+')</label><input id="ga" type="number" inputmode="decimal" value="'+g.saved+'"></div><div class="f"><label for="gp">Ajouter un versement</label><input id="gp" type="number" inputmode="decimal" min="0" placeholder="0"></div>':'')+
+   (g?'<div class="f"><label for="ga">'+(isL?(fr?'Solde actuel (négatif = je dois)':'Current balance (negative = I owe)'):'Déjà épargné')+' ('+state.currency+')</label><input id="ga" type="number" step="any" value="'+g.saved+'"></div>'+(isL?'':'<div class="f"><label for="gp">Ajouter un versement</label><input id="gp" type="number" inputmode="decimal" min="0" placeholder="0"></div>'):'<label style="display:flex;align-items:center;gap:10px;margin:0 0 14px"'+(isL?'':' hidden')+'><input id="lb" type="checkbox" style="width:22px;height:22px;padding:0;flex:none"><span>'+(fr?'Appliquer à mon solde du mois (nouveau mouvement)':'Apply to my monthly balance (new money movement)')+'</span></label>')+
    '<div class="btns"><button class="btn ghost" data-close="1" type="button">Annuler</button><button class="btn" id="ok" type="button">Enregistrer</button></div>'+
    (g?'<div class="btns"><button class="btn danger" id="del" type="button">Supprimer l’objectif</button></div>':'')+
    (g&&g.kind!=='loan'&&g.target>0?'<div class="f" style="margin-top:14px"><label for="gs">'+(lang()==='fr'?'Simulateur : versement en plus par mois':'Simulator: extra per month')+' ('+state.currency+')</label><input id="gs" type="number" inputmode="decimal" min="0" placeholder="500"><div class="lbl" id="gsr" style="margin-top:6px"></div></div>':''));
+  function dirHint(){var h=modal.querySelector('#ldh');if(!h)return;h.textContent=dir==='lent'?(fr?'Quelqu’un te doit de l’argent : solde positif.':'Someone owes you money: positive balance.'):(fr?'Tu dois de l’argent : solde négatif.':'You owe money: negative balance.');}
+  dirHint();
   modal.querySelector('.sheet').addEventListener('input',function(e){if(e.target.id!=='gs')return;var x=parseFloat(e.target.value.replace(',','.'))||0;modal.querySelector('#gsr').textContent=x>0&&g?simText(g,x):'';});
   modal.querySelector('.sheet').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
     var q=function(s){return modal.querySelector(s)};
+    if(b.dataset.dir){dir=b.dataset.dir;[].forEach.call(modal.querySelectorAll('#ldir button'),function(x){x.setAttribute('aria-pressed',x===b)});dirHint();return;}
     if(b.id==='ok'){
       var tgt=parseFloat((q('#gt').value||'0').replace(',','.'))||0;
-      if(g){var sv=parseFloat((q('#ga').value||'0').replace(',','.'))||0,pay=parseFloat((q('#gp').value||'0').replace(',','.'))||0;var nn=q('#gn').value.trim();if(nn)g.name=nn;if(g.external&&q('#gf'))g.feePct=parseFloat((q('#gf').value||'0').replace(',','.'))||0;g.target=tgt;g.saved=sv+pay;g.note=q('#gm').value.trim();g.due=q('#gd').value||'';}
-      else{var nm=q('#gn').value.trim();var gxe=q('#gx'),isx=!!(gxe&&gxe.checked);if(!nm||(!(tgt>0)&&!isx)){q('#gn').focus();return;}state.goals.push({id:uid(),kind:kind==='loan'?'loan':undefined,external:isx||undefined,feePct:isx?(parseFloat((q('#gf')&&q('#gf').value||'0').replace(',','.'))||0):undefined,name:nm,target:tgt,saved:kind==='loan'?-tgt:0,note:q('#gm').value.trim(),due:q('#gd').value||''});}
+      if(kind==='loan'||(g&&g.kind==='loan'))tgt=Math.abs(tgt);
+      if(g){var sv=parseFloat((q('#ga').value||'0').replace(',','.'))||0,pay=q('#gp')?parseFloat((q('#gp').value||'0').replace(',','.'))||0:0;var nn=q('#gn').value.trim();if(nn)g.name=nn;if(g.external&&q('#gf'))g.feePct=parseFloat((q('#gf').value||'0').replace(',','.'))||0;var oldDir=g.dir==='lent'?'lent':'borrowed';g.target=tgt;g.saved=sv+pay;if(isL){if(dir!==oldDir)g.saved=-g.saved;g.dir=dir==='lent'?'lent':undefined;}g.note=q('#gm').value.trim();g.due=q('#gd')?q('#gd').value||'':(g.due||'');}
+      else{var nm=q('#gn').value.trim();var gxe=q('#gx'),isx=!!(gxe&&gxe.checked);if(!nm||(!(tgt>0)&&!isx)){q('#gn').focus();return;}state.goals.push({id:uid(),kind:kind==='loan'?'loan':undefined,external:isx||undefined,feePct:isx?(parseFloat((q('#gf')&&q('#gf').value||'0').replace(',','.'))||0):undefined,name:nm,target:tgt,saved:kind==='loan'?(dir==='lent'?tgt:-tgt):0,dir:kind==='loan'&&dir==='lent'?'lent':undefined,note:q('#gm').value.trim(),due:q('#gd')?q('#gd').value||'':''});
+        if(kind==='loan'&&q('#lb')&&q('#lb').checked){var ng=state.goals[state.goals.length-1];state.tx.push({id:uid(),type:'save',cat:'epargne',goal:ng.id,amount:ng.saved,note:ng.name,date:todayStr()});}}
       scheduleSave();closeSheet();render();
     }
     if(b.id==='del'){state.goals=state.goals.filter(function(x){return x.id!==id});scheduleSave();closeSheet();render();}
@@ -780,19 +801,22 @@ function importSheet(){
   };
 }
 
-function paySheet(id){
+function paySheet(id,neg){
   var g=state.goals.filter(function(x){return x.id===id})[0];if(!g)return;
   var rem=Math.max(0,g.target-g.saved);
-  var ext=!!g.external;
-  openSheet('<h2>Verser sur « '+esc(g.name)+' »</h2><div class="lbl" style="margin-bottom:12px">'+(hintsOn()?'Le montant sort de ton solde du mois et s’ajoute à l’objectif. ':'')+(ext?(lang()==='fr'?'Montant brut. Indépendant de ton solde et de tes autres épargnes.':'Gross amount. Independent from your balance and other savings.'):'Reste à épargner : '+money(rem)+'.')+'</div>'+
-   '<div class="seg" role="group" id="sgn"><button type="button" data-sg="1" aria-pressed="true">'+(g.kind==='loan'?'Rembourser (+)':'Verser (+)')+'</button><button type="button" data-sg="-1" aria-pressed="false">'+(g.kind==='loan'?'Emprunter (−)':'Retirer (−)')+'</button></div>'+
+  var ext=!!g.external,LN=g.kind==='loan',LENT=LN&&g.dir==='lent',BOR=LN&&!LENT,fr=lang()==='fr';
+  openSheet('<h2>'+(LN?esc(g.name):'Verser sur « '+esc(g.name)+' »')+'</h2><div class="lbl" style="margin-bottom:12px">'+(hintsOn()&&!LN?'Le montant sort de ton solde du mois et s’ajoute à l’objectif. ':'')+(LENT?(fr?'On te doit : ':'Owed to you: ')+money(Math.max(0,g.saved))+'.':LN?(fr?'Dette actuelle : ':'Current debt: ')+money(Math.max(0,-g.saved))+'.':ext?(lang()==='fr'?'Montant brut. Indépendant de ton solde et de tes autres épargnes.':'Gross amount. Independent from your balance and other savings.'):'Reste à épargner : '+money(rem)+'.')+'</div>'+
+   (LN?'<div class="seg" role="group" id="sgn"><button type="button" data-sg="-1" aria-pressed="true">'+(LENT?(fr?'Encaissement (+)':'Get repaid (+)'):(fr?'Emprunt (+)':'Borrow (+)'))+'</button><button type="button" data-sg="1" aria-pressed="false">'+(LENT?(fr?'Prêt (−)':'Lend (−)'):(fr?'Remboursement (−)':'Repay (−)'))+'</button></div><div class="lbl" id="veff" style="margin:-4px 0 12px"></div>':'<div class="seg" role="group" id="sgn"><button type="button" data-sg="1" aria-pressed="true">Verser (+)</button><button type="button" data-sg="-1" aria-pressed="false">Retirer (−)</button></div>')+
    '<div class="f"><label for="va">'+(ext?(lang()==='fr'?'Montant brut':'Gross amount'):'Montant')+' ('+state.currency+')</label><input id="va" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">'+(ext?'<div class="lbl" id="vnet" style="margin-top:6px"></div>':'')+'</div>'+
    '<div class="f"><label for="vd">Date</label><input id="vd" type="date" value="'+todayStr()+'"></div>'+
-   '<label style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><input id="vb" type="checkbox" style="width:22px;height:22px;padding:0;flex:none"'+(ext?'':' checked')+'><span>'+(lang()==='fr'?'Prendre ce montant sur mon budget du mois':'Take this amount from my monthly budget')+'</span></label>'+
-   '<div class="btns"><button class="btn ghost" data-close="1" type="button">Annuler</button><button class="btn" id="ok" type="button">Verser</button></div>');
+   '<label style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><input id="vb" type="checkbox" style="width:22px;height:22px;padding:0;flex:none"'+(ext?'':' checked')+'><span>'+(LN?(fr?'Appliquer à mon solde du mois':'Apply to my monthly balance'):(lang()==='fr'?'Prendre ce montant sur mon budget du mois':'Take this amount from my monthly budget'))+'</span></label>'+
+   '<div class="btns"><button class="btn ghost" data-close="1" type="button">Annuler</button><button class="btn" id="ok" type="button">'+(LN?(fr?'Valider':'Confirm'):'Verser')+'</button></div>');
   if(ext)modal.querySelector('#va').addEventListener('input',function(){var v=parseFloat(this.value.replace(',','.'))||0;modal.querySelector('#vnet').textContent=v>0?(lang()==='fr'?'Net : ':'Net: ')+money(v*(1-(+g.feePct||0)/100))+' ('+(lang()==='fr'?'frais ':'fees ')+(+g.feePct||0)+'%)':'';});
-  var sgn=1;
-  modal.querySelector('#sgn').addEventListener('click',function(e){var b=e.target.closest('[data-sg]');if(!b)return;sgn=+b.dataset.sg;[].forEach.call(modal.querySelectorAll('#sgn button'),function(x){x.setAttribute('aria-pressed',x===b)});});
+  var sgn=LN?-1:1;
+  function eff(){var el=modal.querySelector('#veff');if(!el)return;var on=modal.querySelector('#vb').checked;el.textContent=!on?(fr?'Sans effet sur ton solde du mois.':'No effect on your monthly balance.'):sgn<0?(fr?'Le montant sera ajouté à ton solde.':'The amount will be added to your balance.'):(fr?'Le montant sera déduit de ton solde.':'The amount will be deducted from your balance.');el.style.color=on?(sgn<0?'var(--good)':'var(--bad)'):'var(--muted)';}
+  if(neg){sgn=-sgn;[].forEach.call(modal.querySelectorAll('#sgn button'),function(x){x.setAttribute('aria-pressed',+x.dataset.sg===sgn)});}
+  eff();modal.querySelector('#vb').addEventListener('change',eff);
+  modal.querySelector('#sgn').addEventListener('click',function(e){var b=e.target.closest('[data-sg]');if(!b)return;sgn=+b.dataset.sg;[].forEach.call(modal.querySelectorAll('#sgn button'),function(x){x.setAttribute('aria-pressed',x===b)});eff();});
   modal.querySelector('#ok').onclick=function(){
     var amt=parseFloat(modal.querySelector('#va').value.replace(',','.'));
     if(!(amt>0)){modal.querySelector('#va').focus();return;}
@@ -820,7 +844,7 @@ function resetSheet(){
 
 /* ---------- Événements ---------- */
 document.addEventListener('click',function(e){
-  var el=e.target.closest('[data-tab],[data-act],[data-edit],[data-budget],[data-goal],[data-pay],[data-filter],[data-theme-set],[data-cents],[data-hints],[data-lang],[data-recdel],[data-mode],[data-planrow],[data-planedit],[data-close]');
+  var el=e.target.closest('[data-tab],[data-act],[data-edit],[data-budget],[data-goal],[data-pay],[data-pay2],[data-filter],[data-theme-set],[data-cents],[data-hints],[data-lang],[data-recdel],[data-hide],[data-mode],[data-planrow],[data-planedit],[data-close]');
   if(!el)return;
   if(el.dataset.close){if(el.classList.contains('sheet-bg')&&e.target!==el)return;closeSheet();return;}
   if(modal.firstChild&&!el.closest('.sheet-bg')&&!el.dataset.close){return;}
@@ -833,6 +857,9 @@ document.addEventListener('click',function(e){
   else if(el.dataset.act==='export')exportSheet();
   else if(el.dataset.act==='csv')csvSheet();
   else if(el.dataset.act==='importplan')importPlanSheet();
+  else if(el.dataset.act==='editplan')importPlanSheet(planText());
+  else if(el.dataset.hide){state.settings.hide=state.settings.hide||{};state.settings.hide[el.dataset.hide]=1;scheduleSave();render();}
+  else if(el.dataset.act==='unhide'){state.settings.hide={};scheduleSave();render();}
   else if(el.dataset.mode){ui.mode=el.dataset.mode;render();}
   else if(el.dataset.planedit)planSheet(el.dataset.planedit);
   else if(el.dataset.planrow){var pr=el.dataset.planrow.split('|');planSheet(pr[0],pr[1]);}
@@ -845,6 +872,7 @@ document.addEventListener('click',function(e){
   else if(el.dataset.cents!==undefined){state.settings.cents=el.dataset.cents==='1';scheduleSave();render();}
   else if(el.dataset.act==='import')importSheet();
   else if(el.dataset.pay)paySheet(el.dataset.pay);
+  else if(el.dataset.pay2)paySheet(el.dataset.pay2,true);
   else if(el.dataset.edit){var t=state.tx.filter(function(x){return x.id===el.dataset.edit})[0];if(t){if(t.type==='save'||t.type==='ext')saveEditSheet(t);else txSheet(t);}}
   else if(el.dataset.budget)budgetSheet(el.dataset.budget);
   else if(el.dataset.goal)goalSheet(el.dataset.goal);
